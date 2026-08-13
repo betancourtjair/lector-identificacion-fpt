@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fitness Para Todos · Lector de Identificación</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exif-js@2.3.0/exif.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --brand:#e85d2c;
+    --brand-dark:#c94a1e;
+    --ink:#1f2430;
+    --muted:#6b7280;
+    --bg:#f5f6f8;
+    --card:#ffffff;
+    --border:#e3e5e9;
+    --ok:#1f9d55;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    line-height:1.5;
+  }
+  header{
+    background:var(--brand);
+    color:#fff;
+    padding:22px 20px;
+    text-align:center;
+  }
+  header h1{margin:0;font-size:1.35rem;}
+  header p{margin:4px 0 0;font-size:0.85rem;opacity:.9;}
+  main{
+    max-width:640px;
+    margin:0 auto;
+    padding:20px 16px 60px;
+  }
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:20px;
+    margin-bottom:16px;
+  }
+  .privacy{
+    font-size:0.85rem;
+    color:var(--muted);
+    background:#eef6f0;
+    border:1px solid #cfe8d6;
+    border-radius:10px;
+    padding:12px 14px;
+    margin-bottom:16px;
+  }
+  .privacy strong{color:var(--ok);}
+  .consent-row{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+  }
+  .consent-row input[type=checkbox]{
+    width:20px;height:20px;flex-shrink:0;margin-top:2px;accent-color:var(--brand);
+    cursor:pointer;
+  }
+  .consent-row label{font-size:0.92rem;cursor:pointer;}
+  fieldset{
+    border:none;
+    padding:0;
+    margin:0;
+    opacity:.4;
+    pointer-events:none;
+    transition:opacity .2s;
+  }
+  fieldset.enabled{opacity:1;pointer-events:auto;}
+  input[type=file]{
+    display:block;
+    width:100%;
+    padding:10px;
+    border:1px dashed var(--border);
+    border-radius:10px;
+    margin:12px 0;
+    font-size:0.9rem;
+  }
+  #preview{
+    max-width:100%;
+    max-height:260px;
+    display:none;
+    border-radius:10px;
+    margin:10px 0;
+    border:1px solid var(--border);
+  }
+  button{
+    background:var(--brand);
+    color:#fff;
+    border:none;
+    border-radius:8px;
+    padding:11px 18px;
+    font-size:0.95rem;
+    font-weight:600;
+    cursor:pointer;
+    margin-right:8px;
+    margin-top:6px;
+  }
+  button:hover{background:var(--brand-dark);}
+  button:disabled{background:#c9ccd1;cursor:not-allowed;}
+  button.secondary{background:#fff;color:var(--brand);border:1px solid var(--brand);}
+  button.secondary:hover{background:#fff3ee;}
+  #status{
+    font-size:0.88rem;
+    color:var(--muted);
+    margin-top:10px;
+    min-height:20px;
+  }
+  progress{width:100%;height:8px;border-radius:4px;margin-top:6px;display:none;}
+  textarea{
+    width:100%;
+    min-height:160px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:0.85rem;
+    resize:vertical;
+  }
+  table{width:100%;border-collapse:collapse;font-size:0.85rem;margin-top:10px;}
+  table td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top;}
+  table td:first-child{color:var(--muted);width:45%;}
+  h2{font-size:1rem;margin:0 0 10px;}
+  .hidden{display:none;}
+  .badge{
+    display:inline-block;
+    font-size:0.72rem;
+    padding:2px 8px;
+    border-radius:20px;
+    background:#eef6f0;
+    color:var(--ok);
+    margin-left:6px;
+  }
+  .badge.warn{background:#fdf1e3;color:#b8730a;}
+  footer{
+    text-align:center;
+    font-size:0.75rem;
+    color:var(--muted);
+    padding:20px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Fitness Para Todos</h1>
+  <p>Lector de identificación oficial</p>
+</header>
+
+<main>
+
+  <div class="privacy">
+    🔒 <strong>Privacidad:</strong> esta página procesa la foto y extrae el texto <strong>directamente en tu navegador</strong>.
+    Tu identificación no se envía ni se guarda en ningún servidor.
+  </div>
+
+  <div class="card">
+    <h2>Aviso de privacidad y consentimiento</h2>
+    <p style="font-size:0.88rem;color:var(--muted);margin-top:0;">
+      Antes de continuar, autoriza el tratamiento de tus datos personales para poder leer y procesar tu identificación.
+    </p>
+    <div class="consent-row">
+      <input type="checkbox" id="consent">
+      <label for="consent">
+        Autorizo a Fitness Para Todos a tratar los datos contenidos en mi identificación oficial
+        (nombre, texto visible en el documento y metadatos técnicos de la fotografía), únicamente con
+        fines de verificación de identidad, conforme al aviso de privacidad de Fitness Para Todos y a la
+        legislación aplicable en materia de protección de datos personales. Entiendo que el procesamiento
+        ocurre en mi propio navegador y que los archivos generados quedan bajo mi control.
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <fieldset id="uploadArea">
+      <h2>1. Sube la foto de tu identificación</h2>
+      <input type="file" id="photoInput" accept="image/*">
+      <img id="preview" alt="Vista previa">
+      <div>
+        <button id="processBtn" disabled>Procesar imagen</button>
+        <button id="resetBtn" class="secondary hidden">Empezar de nuevo</button>
+      </div>
+      <progress id="progressBar"></progress>
+      <div id="status"></div>
+    </fieldset>
+  </div>
+
+  <div class="card hidden" id="resultsCard">
+    <h2>2. Texto detectado <span class="badge" id="ocrBadge">OCR</span></h2>
+    <textarea id="ocrText" readonly></textarea>
+    <div>
+      <button id="downloadTxt">Descargar texto (.txt)</button>
+      <button id="downloadXlsx" class="secondary">Descargar metadata (.xlsx)</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="metaCard">
+    <h2>3. Metadata capturada</h2>
+    <table id="metaTable"></table>
+  </div>
+
+</main>
+
+<footer>Fitness Para Todos — herramienta interna de verificación de identidad</footer>
+
+<script>
+const consent = document.getElementById('consent');
+const uploadArea = document.getElementById('uploadArea');
+const photoInput = document.getElementById('photoInput');
+const preview = document.getElementById('preview');
+const processBtn = document.getElementById('processBtn');
+const resetBtn = document.getElementById('resetBtn');
+const statusEl = document.getElementById('status');
+const progressBar = document.getElementById('progressBar');
+const resultsCard = document.getElementById('resultsCard');
+const metaCard = document.getElementById('metaCard');
+const ocrText = document.getElementById('ocrText');
+const metaTable = document.getElementById('metaTable');
+
+let currentFile = null;
+let consentTimestamp = null;
+let lastMetadata = null;
+let lastText = '';
+
+consent.addEventListener('change', () => {
+  uploadArea.classList.toggle('enabled', consent.checked);
+  if (consent.checked) {
+    consentTimestamp = new Date();
+  } else {
+    consentTimestamp = null;
+    resetAll();
+  }
+});
+
+photoInput.addEventListener('change', () => {
+  const file = photoInput.files[0];
+  if (!file) return;
+  currentFile = file;
+  const url = URL.createObjectURL(file);
+  preview.src = url;
+  preview.style.display = 'block';
+  processBtn.disabled = false;
+  statusEl.textContent = '';
+  resultsCard.classList.add('hidden');
+  metaCard.classList.add('hidden');
+});
+
+function setStatus(msg) { statusEl.textContent = msg; }
+
+function readDeviceInfo() {
+  const ua = navigator.userAgent || 'No disponible';
+  let os = 'Desconocido';
+  if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Macintosh|Mac OS/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = 'Desconocido';
+  if (/Edg\//.test(ua)) browser = 'Edge';
+  else if (/Chrome\//.test(ua) && !/Chromium/.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//.test(ua)) browser = 'Firefox';
+  else if (/Safari\//.test(ua) && !/Chrome/.test(ua)) browser = 'Safari';
+
+  return {
+    userAgent: ua,
+    sistemaOperativo: os,
+    navegador: browser,
+    plataforma: navigator.platform || 'No disponible',
+    idioma: navigator.language || 'No disponible',
+    resolucionPantalla: `${screen.width}x${screen.height}`,
+    pixelRatio: window.devicePixelRatio || 1
+  };
+}
+
+function readExifInfo(file) {
+  return new Promise((resolve) => {
+    try {
+      EXIF.getData(file, function () {
+        const make = EXIF.getTag(this, 'Make');
+        const model = EXIF.getTag(this, 'Model');
+        const dateTime = EXIF.getTag(this, 'DateTimeOriginal') || EXIF.getTag(this, 'DateTime');
+        const lat = EXIF.getTag(this, 'GPSLatitude');
+        const lon = EXIF.getTag(this, 'GPSLongitude');
+        let gps = null;
+        if (lat && lon) {
+          const toDeg = (arr, ref) => {
+            const d = arr[0] + arr[1] / 60 + arr[2] / 3600;
+            return (ref === 'S' || ref === 'W') ? -d : d;
+          };
+          const latRef = EXIF.getTag(this, 'GPSLatitudeRef');
+          const lonRef = EXIF.getTag(this, 'GPSLongitudeRef');
+          gps = `${toDeg(lat, latRef).toFixed(6)}, ${toDeg(lon, lonRef).toFixed(6)}`;
+        }
+        resolve({
+          camaraMarca: make || null,
+          camaraModelo: model || null,
+          fechaCaptura: dateTime || null,
+          gps: gps
+        });
+      });
+    } catch (e) {
+      resolve({ camaraMarca: null, camaraModelo: null, fechaCaptura: null, gps: null });
+    }
+  });
+}
+
+processBtn.addEventListener('click', async () => {
+  if (!currentFile || !consent.checked) return;
+  processBtn.disabled = true;
+  progressBar.style.display = 'block';
+  progressBar.removeAttribute('value');
+  setStatus('Leyendo metadata de la fotografía…');
+
+  const exifInfo = await readExifInfo(currentFile);
+  const deviceInfo = readDeviceInfo();
+
+  const dims = await new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = () => resolve({ width: null, height: null });
+    img.src = preview.src;
+  });
+
+  setStatus('Reconociendo texto de la identificación (puede tardar unos segundos)…');
+  let text = '';
+  try {
+    const result = await Tesseract.recognize(currentFile, 'spa', {
+      logger: (m) => {
+        if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+          progressBar.value = m.progress;
+          progressBar.max = 1;
+          setStatus(`Reconociendo texto… ${Math.round(m.progress * 100)}%`);
+        }
+      }
+    });
+    text = result.data.text.trim();
+  } catch (err) {
+    setStatus('Ocurrió un error al leer el texto. Intenta con una foto más clara.');
+    progressBar.style.display = 'none';
+    processBtn.disabled = false;
+    console.error(err);
+    return;
+  }
+
+  lastText = text || '(No se detectó texto legible en la imagen)';
+  ocrText.value = lastText;
+
+  lastMetadata = {
+    archivoNombre: currentFile.name,
+    archivoTipo: currentFile.type || 'No disponible',
+    archivoTamanoKB: (currentFile.size / 1024).toFixed(1),
+    dimensiones: dims.width ? `${dims.width} x ${dims.height} px` : 'No disponible',
+    fechaProcesamiento: new Date().toLocaleString('es-MX'),
+    autorizacionOtorgada: consentTimestamp ? consentTimestamp.toLocaleString('es-MX') : 'No registrada',
+    exif: exifInfo,
+    device: deviceInfo
+  };
+
+  renderMetaTable(lastMetadata);
+
+  progressBar.style.display = 'none';
+  setStatus('Listo. Revisa el texto y descarga tus archivos.');
+  resultsCard.classList.remove('hidden');
+  metaCard.classList.remove('hidden');
+  resetBtn.classList.remove('hidden');
+  processBtn.disabled = true;
+});
+
+function metaRow(label, value) {
+  return `<tr><td>${label}</td><td>${value}</td></tr>`;
+}
+
+function renderMetaTable(m) {
+  const exifAvailable = m.exif.camaraMarca || m.exif.camaraModelo || m.exif.fechaCaptura;
+  metaTable.innerHTML = `
+    ${metaRow('Archivo', m.archivoNombre)}
+    ${metaRow('Tipo de archivo', m.archivoTipo)}
+    ${metaRow('Tamaño', m.archivoTamanoKB + ' KB')}
+    ${metaRow('Dimensiones', m.dimensiones)}
+    ${metaRow('Procesado el', m.fechaProcesamiento)}
+    ${metaRow('Autorización otorgada el', m.autorizacionOtorgada)}
+    ${metaRow('Marca de cámara (EXIF)', m.exif.camaraMarca || 'No disponible en el archivo')}
+    ${metaRow('Modelo de cámara (EXIF)', m.exif.camaraModelo || 'No disponible en el archivo')}
+    ${metaRow('Fecha de captura (EXIF)', m.exif.fechaCaptura || 'No disponible en el archivo')}
+    ${metaRow('Ubicación GPS (EXIF)', m.exif.gps || 'No disponible en el archivo')}
+    ${metaRow('Sistema operativo (subida)', m.device.sistemaOperativo)}
+    ${metaRow('Navegador (subida)', m.device.navegador)}
+    ${metaRow('Resolución de pantalla (subida)', m.device.resolucionPantalla)}
+    ${metaRow('User-Agent completo', m.device.userAgent)}
+  ` + (!exifAvailable ? `<tr><td colspan="2" style="color:#b8730a;font-size:0.8rem;padding-top:8px;">
+      ⓘ Este archivo no conserva datos EXIF de cámara (común en fotos tomadas o procesadas por celulares modernos).
+      Se incluye en su lugar la información del dispositivo/navegador usado para subir la foto.
+    </td></tr>` : '');
+}
+
+document.getElementById('downloadTxt').addEventListener('click', () => {
+  const blob = new Blob([lastText], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  a.href = url;
+  a.download = `texto_identificacion_${stamp}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('downloadXlsx').addEventListener('click', () => {
+  if (!lastMetadata) return;
+  const m = lastMetadata;
+  const rows = [
+    ['Campo', 'Valor'],
+    ['Archivo', m.archivoNombre],
+    ['Tipo de archivo', m.archivoTipo],
+    ['Tamaño (KB)', m.archivoTamanoKB],
+    ['Dimensiones', m.dimensiones],
+    ['Procesado el', m.fechaProcesamiento],
+    ['Autorización otorgada el', m.autorizacionOtorgada],
+    ['--- Metadata EXIF de la foto (si el archivo la conserva) ---', ''],
+    ['Marca de cámara (EXIF)', m.exif.camaraMarca || 'No disponible en el archivo'],
+    ['Modelo de cámara (EXIF)', m.exif.camaraModelo || 'No disponible en el archivo'],
+    ['Fecha de captura (EXIF)', m.exif.fechaCaptura || 'No disponible en el archivo'],
+    ['Ubicación GPS (EXIF)', m.exif.gps || 'No disponible en el archivo'],
+    ['--- Dispositivo/navegador usado para subir la foto ---', ''],
+    ['Sistema operativo', m.device.sistemaOperativo],
+    ['Navegador', m.device.navegador],
+    ['Plataforma', m.device.plataforma],
+    ['Idioma del navegador', m.device.idioma],
+    ['Resolución de pantalla', m.device.resolucionPantalla],
+    ['Pixel ratio', m.device.pixelRatio],
+    ['User-Agent completo', m.device.userAgent],
+    ['--- Texto extraído (OCR) ---', ''],
+    ['Texto completo', lastText]
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 32 }, { wch: 70 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Metadata');
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  XLSX.writeFile(wb, `metadata_identificacion_${stamp}.xlsx`);
+});
+
+resetBtn.addEventListener('click', resetAll);
+
+function resetAll() {
+  currentFile = null;
+  lastMetadata = null;
+  lastText = '';
+  photoInput.value = '';
+  preview.style.display = 'none';
+  processBtn.disabled = true;
+  resetBtn.classList.add('hidden');
+  resultsCard.classList.add('hidden');
+  metaCard.classList.add('hidden');
+  progressBar.style.display = 'none';
+  setStatus('');
+}
+</script>
+
+</body>
+</html>
